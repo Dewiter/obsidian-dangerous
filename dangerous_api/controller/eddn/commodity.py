@@ -20,14 +20,14 @@ def parse_commodity(data: dict) -> list[CommodityPrice]:
     return [
         CommodityPrice(
             updated_at=updated_at,
-            market_id=msg["marketID"],
-            station=msg["station"],
-            system=msg["system"],
-            name=msg["name"],
-            buy_price=msg["buyPrice"],
-            sell_price=msg["sellPrice"],
-            stock=msg["stock"],
-            demand=msg["demand"],
+            market_id=msg["marketId"],
+            station=msg["stationName"],
+            system=msg["systemName"],
+            name=c["name"],
+            buy_price=c["buyPrice"],
+            sell_price=c["sellPrice"],
+            stock=c["stock"],
+            demand=c["demand"],
         )
         for c in msg["commodities"]
     ]

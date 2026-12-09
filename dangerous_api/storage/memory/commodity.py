@@ -7,7 +7,7 @@ class InMemoryCommodityRepository:
 
     async def add_many(self, prices: list[CommodityPrice]) -> None:
         for p in prices:
-            self._prices[(p.market_id, p.station)] = p
+            self._prices[(p.market_id, p.name)] = p
 
     async def list_by_name(self, name: str) -> list[CommodityPrice]:
         return [p for p in self._prices.values() if p.name == name]

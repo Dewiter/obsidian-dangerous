@@ -1,0 +1,93 @@
+import os from "os";
+import path from "path";
+import { FileSystemAdapter, Notice, Plugin } from "obsidian";
+import { DEFAULT_SETTINGS } from "./constants";
+import { toOps } from "./events";
+import { readNewEvents } from "./journal";
+import { pluginDataSchema, type Cursor, type Settings } from "./data";
+import { SettingsTab } from "./settings";
+import { applyOps } from "./vault";
+
+export default class DangerousPlugin extends Plugin {
+  settings: Settings = DEFAULT_SETTINGS;
+  cursor: Cursor | null = null;
+  syncing = false;
+  lastError: string | null = null;
+  pollId: number | null = null;
+
+  async onload() {
+    const data = pluginDataSchema.parse(await this.loadData());
+    this.settings = data.settings;
+    this.cursor = data.cursor;
+
+    this.addSettingTab(new SettingsTab(this.app, this));
+
+    this.addCommand({
+      id: "sync-journal",
+      name: "Sync journal now",
+      callback: () => this.sync(true),
+    });
+
+    this.addCommand({
+      id: "reimport-journals",
+      name: "Re-import all journals (duplicates existing log lines)",
+      callback: async () => {
+        this.cursor = null;
+        await this.save();
+        await this.sync(true);
+      },
+    });
+
+    this.restartPolling();
+    this.app.workspace.onLayoutReady(() => this.sync(false));
+  }
+
+  restartPolling() {
+    if (this.pollId !== null) window.clearInterval(this.pollId);
+    this.pollId = this.registerInterval(
+      window.setInterval(() => this.sync(false), this.settings.pollSeconds * 1000),
+    );
+  }
+
+  async save() {
+    await this.saveData({ settings: this.settings, cursor: this.cursor });
+  }
+
+  async sync(manual: boolean) {
+    if (this.settings.journalDir === "") {
+      if (manual) new Notice("Obsidian Dangerous: set the journal folder in settings first.");
+      return;
+    }
+    if (this.syncing) {
+      if (manual) new Notice("Obsidian Dangerous: a sync is already running.");
+      return;
+    }
+    this.syncing = true;
+
+    try {
+      const adapter = this.app.vault.adapter;
+      const vaultDir = adapter instanceof FileSystemAdapter ? adapter.getBasePath() : "";
+      const journalDir = path.resolve(
+        vaultDir,
+        this.settings.journalDir.replace(/^~(?=$|\/)/, os.homedir()),
+      );
+      const result = await readNewEvents(journalDir, this.cursor);
+      const ops = result.events.flatMap((line) => toOps(line, this.settings.notesFolder));
+      await applyOps(this.app, ops);
+      this.cursor = result.cursor;
+      await this.save();
+      this.lastError = null;
+      console.info(`obsidian-dangerous: read ${result.events.length} events from ${journalDir}`);
+      if (manual) new Notice(`Obsidian Dangerous: ${result.events.length} journal events read.`);
+    } catch (error) {
+      const message = String(error);
+      console.error("obsidian-dangerous: sync failed", error);
+      if (manual || message !== this.lastError) {
+        new Notice(`Obsidian Dangerous: sync failed (${message}).`, 10000);
+      }
+      this.lastError = message;
+    } finally {
+      this.syncing = false;
+    }
+  }
+}

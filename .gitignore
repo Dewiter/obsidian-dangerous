@@ -18,3 +18,9 @@ __pycache__/
 .idea/
 .DS_Store
 .zed
+
+# Obsidian plugin
+plugin/node_modules/
+plugin/main.js
+plugin/data.json
+plugin/samples

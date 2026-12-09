@@ -1,4 +1,6 @@
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import URL
 
 
 class Settings(BaseSettings):
@@ -27,6 +29,8 @@ class Settings(BaseSettings):
     db_host: str
     db_port: int
     db_base: str
+    db_user: str
+    db_password: SecretStr
 
     # JWT
     jwt_secret: str
@@ -39,7 +43,14 @@ class Settings(BaseSettings):
 
     @property
     def database_url(self) -> str:
-        return f"{self.db_net}://{self.db_host}:{self.db_port}{self.db_base}"
+        return URL.create(
+            drivername=self.db_net,
+            username=self.db_user,
+            password=self.db_password.get_secret_value(),
+            host=self.db_host,
+            port=self.db_port,
+            database=self.db_base.lstrip("/"),
+        ).render_as_string(hide_password=False)
 
 
-settings = Settings()
+settings = Settings()  # pyright: ignore[reportCallIssue]

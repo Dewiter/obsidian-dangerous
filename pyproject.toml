@@ -14,7 +14,7 @@ dependencies = [
   "python-multipart>=0.0.32",
   "pyzmq>=27.2.0",
   "sqlalchemy[asyncio]>=2.1.3",
-  "uvicorn[standar,standard]",
+  "uvicorn[standard]",
 ]
 [dependency-groups]
 dev = [

@@ -1,0 +1,9 @@
+{
+  "id": "obsidian-dangerous",
+  "name": "Obsidian Dangerous",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Writes Elite Dangerous journal events into session, system, station and commander notes.",
+  "author": "Robin",
+  "isDesktopOnly": true
+}

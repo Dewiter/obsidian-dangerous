@@ -37,3 +37,18 @@ migrate:
 
 rollback:
   uv run alembic downgrade -1
+
+# --- obsidian plugin ---
+plugin-install:
+  cd plugin && pnpm install
+
+plugin-dev:
+  cd plugin && pnpm dev
+
+plugin-build:
+  cd plugin && pnpm build
+
+# usage: just plugin-link "/path/to/vault"
+plugin-link vault:
+  mkdir -p "{{vault}}/.obsidian/plugins"
+  ln -sfn "{{justfile_directory()}}/plugin" "{{vault}}/.obsidian/plugins/obsidian-dangerous"

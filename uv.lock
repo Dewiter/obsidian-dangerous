@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14"
 
 [[package]]
@@ -477,7 +477,7 @@ requires-dist = [
     { name = "python-multipart", specifier = ">=0.0.32" },
     { name = "pyzmq", specifier = ">=27.2.0" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.1.3" },
-    { name = "uvicorn", extras = ["standar", "standard"] },
+    { name = "uvicorn", extras = ["standard"] },
 ]
 
 [package.metadata.requires-dev]
