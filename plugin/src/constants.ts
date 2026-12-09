@@ -7,6 +7,7 @@ export const FOLDERS = {
   systems: "Systems",
   stations: "Stations",
   commanders: "Commanders",
+  missions: "Missions",
 };
 
 export const JOURNAL_FILE = /^Journal\..+\.log$/;

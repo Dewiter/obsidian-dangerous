@@ -28,3 +28,5 @@ export const handle =
         return [];
       })
       .exhaustive();
+
+export const credits = (amount: number) => `${amount.toLocaleString("en-US")} cr`;
