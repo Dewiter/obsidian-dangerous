@@ -1,23 +1,29 @@
 import { type App, TFile, normalizePath } from "obsidian";
-import { match } from "ts-pattern";
+import { P, match } from "ts-pattern";
 import type { NoteOp } from "./data";
 
 async function ensureFile(app: App, path: string, initial: string): Promise<TFile> {
-  const existing = app.vault.getAbstractFileByPath(path);
-  if (existing instanceof TFile) return existing;
-  const folder = path.slice(0, path.lastIndexOf("/"));
-  if (folder !== "" && !(await app.vault.adapter.exists(folder))) {
-    await app.vault.adapter.mkdir(folder);
-  }
-  if (!(await app.vault.adapter.exists(path))) {
-    await app.vault.adapter.write(path, initial);
-  }
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const created = app.vault.getAbstractFileByPath(path);
-    if (created instanceof TFile) return created;
-    await new Promise((resolve) => window.setTimeout(resolve, 100));
-  }
-  throw new Error(`Obsidian did not index ${path}`);
+  return match(app.vault.getAbstractFileByPath(path))
+    .with(P.instanceOf(TFile), async (existing) => existing)
+    .otherwise(async () => {
+      const folder = path.slice(0, path.lastIndexOf("/"));
+      if (folder !== "" && !(await app.vault.adapter.exists(folder))) {
+        await app.vault.adapter.mkdir(folder);
+      }
+      if (!(await app.vault.adapter.exists(path))) {
+        await app.vault.adapter.write(path, initial);
+      }
+      let created = app.vault.getAbstractFileByPath(path);
+      for (let attempt = 0; attempt < 20 && !(created instanceof TFile); attempt++) {
+        await new Promise((resolve) => window.setTimeout(resolve, 100));
+        created = app.vault.getAbstractFileByPath(path);
+      }
+      return match(created)
+        .with(P.instanceOf(TFile), (file) => file)
+        .otherwise(() => {
+          throw new Error(`Obsidian did not index ${path}`);
+        });
+    });
 }
 
 export async function applyOps(app: App, ops: NoteOp[]) {
@@ -36,13 +42,19 @@ export async function applyOps(app: App, ops: NoteOp[]) {
         const file = await ensureFile(app, path, `# ${upsert.title}\n`);
         await app.fileManager.processFrontMatter(file, (frontmatter: Record<string, unknown>) => {
           for (const [key, value] of Object.entries(upsert.frontmatter)) {
-            if (value !== undefined && value !== "") frontmatter[key] = value;
+            match(value)
+              .with(P.union(undefined, ""), () => {})
+              .otherwise((present) => {
+                frontmatter[key] = present;
+              });
           }
-          if (upsert.visitedAt !== undefined) {
-            frontmatter.first_visit ??= upsert.visitedAt;
-            frontmatter.last_visit = upsert.visitedAt;
-            frontmatter.visits = (Number(frontmatter.visits) || 0) + 1;
-          }
+          match(upsert.visitedAt)
+            .with(P.string, (visitedAt) => {
+              frontmatter.first_visit ??= visitedAt;
+              frontmatter.last_visit = visitedAt;
+              frontmatter.visits = (Number(frontmatter.visits) || 0) + 1;
+            })
+            .otherwise(() => {});
         });
       })
       .exhaustive();

@@ -1,3 +1,4 @@
+import { P, match } from "ts-pattern";
 import { FOLDERS } from "../constants";
 import { loadGameSchema } from "../data";
 import { dateTime, handle, link, log, notePath } from "./helpers";
@@ -5,8 +6,12 @@ import { dateTime, handle, link, log, notePath } from "./helpers";
 export const loadGame = handle(loadGameSchema, (game, root) => {
   const commander = notePath(root, FOLDERS.commanders, game.Commander);
   const ship = game.Ship_Localised ?? game.Ship;
-  const flying = game.ShipName ? `*${game.ShipName}* (${ship})` : ship;
-  const mode = game.GameMode ? `, ${game.GameMode} mode` : "";
+  const flying = match(game.ShipName)
+    .with(P.string.minLength(1), (name) => `*${name}* (${ship})`)
+    .otherwise(() => ship);
+  const mode = match(game.GameMode)
+    .with(P.string.minLength(1), (gameMode) => `, ${gameMode} mode`)
+    .otherwise(() => "");
   return [
     {
       kind: "upsert",

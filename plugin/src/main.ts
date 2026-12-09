@@ -1,6 +1,7 @@
 import os from "os";
 import path from "path";
 import { FileSystemAdapter, Notice, Plugin } from "obsidian";
+import { P, match } from "ts-pattern";
 import { DEFAULT_SETTINGS } from "./constants";
 import { toOps } from "./events";
 import { readNewEvents } from "./journal";
@@ -43,7 +44,9 @@ export default class DangerousPlugin extends Plugin {
   }
 
   restartPolling() {
-    if (this.pollId !== null) window.clearInterval(this.pollId);
+    match(this.pollId)
+      .with(P.number, (id) => window.clearInterval(id))
+      .otherwise(() => {});
     this.pollId = this.registerInterval(
       window.setInterval(() => this.sync(false), this.settings.pollSeconds * 1000),
     );
@@ -54,40 +57,40 @@ export default class DangerousPlugin extends Plugin {
   }
 
   async sync(manual: boolean) {
-    if (this.settings.journalDir === "") {
-      if (manual) new Notice("Obsidian Dangerous: set the journal folder in settings first.");
-      return;
-    }
-    if (this.syncing) {
-      if (manual) new Notice("Obsidian Dangerous: a sync is already running.");
-      return;
-    }
-    this.syncing = true;
-
-    try {
-      const adapter = this.app.vault.adapter;
-      const vaultDir = adapter instanceof FileSystemAdapter ? adapter.getBasePath() : "";
-      const journalDir = path.resolve(
-        vaultDir,
-        this.settings.journalDir.replace(/^~(?=$|\/)/, os.homedir()),
-      );
-      const result = await readNewEvents(journalDir, this.cursor);
-      const ops = result.events.flatMap((line) => toOps(line, this.settings.notesFolder));
-      await applyOps(this.app, ops);
-      this.cursor = result.cursor;
-      await this.save();
-      this.lastError = null;
-      console.info(`obsidian-dangerous: read ${result.events.length} events from ${journalDir}`);
-      if (manual) new Notice(`Obsidian Dangerous: ${result.events.length} journal events read.`);
-    } catch (error) {
-      const message = String(error);
-      console.error("obsidian-dangerous: sync failed", error);
-      if (manual || message !== this.lastError) {
-        new Notice(`Obsidian Dangerous: sync failed (${message}).`, 10000);
-      }
-      this.lastError = message;
-    } finally {
-      this.syncing = false;
-    }
+    await match({ journalDir: this.settings.journalDir, syncing: this.syncing, manual })
+      .with({ journalDir: "", manual: true }, async () => {
+        new Notice("Obsidian Dangerous: set the journal folder in settings first.");
+      })
+      .with({ journalDir: "" }, async () => {})
+      .with({ syncing: true, manual: true }, async () => {
+        new Notice("Obsidian Dangerous: a sync is already running.");
+      })
+      .with({ syncing: true }, async () => {})
+      .otherwise(async (state) => {
+        this.syncing = true;
+        try {
+          const vaultDir = match(this.app.vault.adapter)
+            .with(P.instanceOf(FileSystemAdapter), (adapter) => adapter.getBasePath())
+            .otherwise(() => "");
+          const journalDir = path.resolve(vaultDir, state.journalDir.replace(/^~(?=$|\/)/, os.homedir()));
+          const result = await readNewEvents(journalDir, this.cursor);
+          const ops = result.events.flatMap((line) => toOps(line, this.settings.notesFolder));
+          await applyOps(this.app, ops);
+          this.cursor = result.cursor;
+          await this.save();
+          this.lastError = null;
+          console.info(`obsidian-dangerous: read ${result.events.length} events from ${journalDir}`);
+          if (state.manual) new Notice(`Obsidian Dangerous: ${result.events.length} journal events read.`);
+        } catch (error) {
+          const message = String(error);
+          console.error("obsidian-dangerous: sync failed", error);
+          if (state.manual || message !== this.lastError) {
+            new Notice(`Obsidian Dangerous: sync failed (${message}).`, 10000);
+          }
+          this.lastError = message;
+        } finally {
+          this.syncing = false;
+        }
+      });
   }
 }

@@ -16,34 +16,43 @@ export async function readNewEvents(dir: string, cursor: Cursor | null) {
 
   const pending = match(cursor)
     .with(null, () => files)
-    .otherwise((current) => {
-      const known = files.findIndex((file) => file.name === current.file);
-      return known >= 0 ? files.slice(known) : files.filter((file) => file.name > current.file);
-    });
+    .otherwise((current) =>
+      match(files.findIndex((file) => file.name === current.file))
+        .with(-1, () => files.filter((file) => file.name > current.file))
+        .otherwise((known) => files.slice(known)),
+    );
 
   const events: JournalLine[] = [];
   let next = cursor;
 
   for (const file of pending) {
-    const offset = next !== null && next.file === file.name ? next.offset : 0;
+    const offset = match(next)
+      .with({ file: file.name }, (current) => current.offset)
+      .otherwise(() => 0);
     const buffer = await fs.readFile(path.join(dir, file.name));
     const end = buffer.lastIndexOf(0x0a) + 1;
+    const lines = buffer
+      .subarray(offset, Math.max(end, offset))
+      .toString("utf8")
+      .split("\n")
+      .map((raw) => raw.trim())
+      .filter((text) => text !== "");
 
-    for (const raw of buffer.subarray(offset, Math.max(end, offset)).toString("utf8").split("\n")) {
-      const text = raw.trim();
-      if (text === "") continue;
+    for (const text of lines) {
       let json: unknown;
       try {
         json = JSON.parse(text);
       } catch {
         json = undefined;
       }
-      const parsed = journalLineSchema.safeParse(json);
-      if (parsed.success) {
-        events.push(parsed.data);
-      } else {
-        console.warn(`obsidian-dangerous: skipped unreadable line in ${file.name}`);
-      }
+      match(journalLineSchema.safeParse(json))
+        .with({ success: true }, (parsed) => {
+          events.push(parsed.data);
+        })
+        .with({ success: false }, () => {
+          console.warn(`obsidian-dangerous: skipped unreadable line in ${file.name}`);
+        })
+        .exhaustive();
     }
 
     next = { file: file.name, offset: Math.max(end, offset) };

@@ -1,3 +1,4 @@
+import { P, match } from "ts-pattern";
 import { FOLDERS } from "../constants";
 import { arrivalSchema } from "../data";
 import { ARRIVAL_VERBS } from "./constants";
@@ -5,7 +6,9 @@ import { dateTime, handle, link, log, notePath } from "./helpers";
 
 export const arrival = handle(arrivalSchema, (line, root) => {
   const system = notePath(root, FOLDERS.systems, line.StarSystem);
-  const distance = line.JumpDist === undefined ? "" : ` (${line.JumpDist.toFixed(2)} ly)`;
+  const distance = match(line.JumpDist)
+    .with(P.number, (jump) => ` (${jump.toFixed(2)} ly)`)
+    .otherwise(() => "");
   return [
     {
       kind: "upsert",

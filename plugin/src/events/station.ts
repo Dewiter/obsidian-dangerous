@@ -1,3 +1,4 @@
+import { P, match } from "ts-pattern";
 import { FOLDERS } from "../constants";
 import { dockedSchema } from "../data";
 import { dateTime, handle, link, log, notePath } from "./helpers";
@@ -18,7 +19,9 @@ export const docked = handle(dockedSchema, (dock, root) => {
         market_id: dock.MarketID,
         faction: dock.StationFaction?.Name,
         economy: dock.StationEconomy_Localised,
-        distance_ls: dock.DistFromStarLS === undefined ? undefined : Math.round(dock.DistFromStarLS),
+        distance_ls: match(dock.DistFromStarLS)
+            .with(P.number, (distance) => Math.round(distance))
+            .otherwise(() => undefined),
       },
     },
     log(root, dock, `Docked at ${link(station, dock.StationName)} in ${link(system, dock.StarSystem)}`),
