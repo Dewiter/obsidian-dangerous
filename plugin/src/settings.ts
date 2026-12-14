@@ -53,5 +53,30 @@ export class SettingsTab extends PluginSettingTab {
           this.plugin.restartPolling();
         });
       });
+
+    new Setting(this.containerEl)
+      .setName("API URL")
+      .setDesc("Dangerous API base URL, used to add EDDN market data to station notes. Leave empty to turn it off.")
+      .addText((text) => {
+        text.setPlaceholder("http://localhost:8000").setValue(this.plugin.settings.apiUrl);
+        text.inputEl.addEventListener("change", async () => {
+          this.plugin.settings.apiUrl = text.getValue().trim().replace(/\/+$/, "");
+          text.setValue(this.plugin.settings.apiUrl);
+          await this.plugin.save();
+        });
+      });
+
+    new Setting(this.containerEl)
+      .setName("API key")
+      .setDesc("Key from POST /api-keys. When set, journal events are pushed to the API. Leave empty to turn it off.")
+      .addText((text) => {
+        text.inputEl.type = "password";
+        text.setPlaceholder("dgr_...").setValue(this.plugin.settings.apiKey);
+        text.inputEl.addEventListener("change", async () => {
+          this.plugin.settings.apiKey = text.getValue().trim();
+          text.setValue(this.plugin.settings.apiKey);
+          await this.plugin.save();
+        });
+      });
   }
 }

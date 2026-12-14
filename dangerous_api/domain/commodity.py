@@ -3,6 +3,13 @@ from datetime import datetime
 
 
 @dataclass(frozen=True)
+class CommodityInfo:
+    symbol: str
+    name: str
+    category: str
+
+
+@dataclass(frozen=True)
 class CommodityPrice:
     market_id: int
     station: str

@@ -1,6 +1,6 @@
 import { type App, TFile, normalizePath } from "obsidian";
 import { P, match } from "ts-pattern";
-import type { NoteOp } from "./data";
+import type { WriteOp } from "./data";
 
 async function ensureFile(app: App, path: string, initial: string): Promise<TFile> {
   return match(app.vault.getAbstractFileByPath(path))
@@ -26,7 +26,7 @@ async function ensureFile(app: App, path: string, initial: string): Promise<TFil
     });
 }
 
-export async function applyOps(app: App, ops: NoteOp[]) {
+export async function applyOps(app: App, ops: WriteOp[]) {
   const logs = new Map<string, { title: string; lines: string[] }>();
 
   for (const op of ops) {
@@ -56,6 +56,18 @@ export async function applyOps(app: App, ops: NoteOp[]) {
             })
             .otherwise(() => {});
         });
+      })
+      .with({ kind: "section" }, async (section) => {
+        const file = await ensureFile(app, path, `# ${section.title}\n`);
+        const start = `<!-- dangerous:${section.id}:start -->`;
+        const end = `<!-- dangerous:${section.id}:end -->`;
+        const block = `${start}\n${section.body}\n${end}`;
+        const existing = new RegExp(`${start}[\\s\\S]*?${end}`);
+        await app.vault.process(file, (data) =>
+          existing.test(data)
+            ? data.replace(existing, () => block)
+            : `${data}${data.endsWith("\n") ? "" : "\n"}\n${block}\n`,
+        );
       })
       .exhaustive();
   }

@@ -13,4 +13,21 @@ export type Log = {
   line: string;
 };
 
-export type NoteOp = Upsert | Log;
+export type Section = {
+  kind: "section";
+  path: string;
+  title: string;
+  id: string;
+  body: string;
+};
+
+export type MarketRequest = {
+  kind: "market";
+  path: string;
+  title: string;
+  marketId: number;
+};
+
+export type WriteOp = Upsert | Log | Section;
+
+export type NoteOp = WriteOp | MarketRequest;

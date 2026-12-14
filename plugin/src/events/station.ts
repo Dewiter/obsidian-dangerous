@@ -25,5 +25,11 @@ export const docked = handle(dockedSchema, (dock, root) => {
       },
     },
     log(root, dock, `Docked at ${link(station, dock.StationName)} in ${link(system, dock.StarSystem)}`),
+    {
+      kind: "market",
+      path: station,
+      title: dock.StationName,
+      marketId: dock.MarketID,
+    },
   ];
 });

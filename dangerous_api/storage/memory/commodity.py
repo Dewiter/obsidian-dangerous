@@ -11,3 +11,6 @@ class InMemoryCommodityRepository:
 
     async def list_by_name(self, name: str) -> list[CommodityPrice]:
         return [p for p in self._prices.values() if p.name == name]
+
+    async def list_by_market(self, market_id: int) -> list[CommodityPrice]:
+        return [p for p in self._prices.values() if p.market_id == market_id]

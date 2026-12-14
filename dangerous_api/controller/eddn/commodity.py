@@ -23,7 +23,7 @@ def parse_commodity(data: dict) -> list[CommodityPrice]:
             market_id=msg["marketId"],
             station=msg["stationName"],
             system=msg["systemName"],
-            name=c["name"],
+            name=c["name"].lower(),
             buy_price=c["buyPrice"],
             sell_price=c["sellPrice"],
             stock=c["stock"],
@@ -46,5 +46,9 @@ async def run(service: CommodityService, messages: AsyncIterable) -> None:
         except (KeyError, ValueError) as error:
             log.warning("Skipping malformed commodity message: %r", error)
             continue
-        await service.record_market(prices)
+        try:
+            await service.record_market(prices)
+        except Exception:
+            log.exception("Could not record market %s", prices[0].market_id)
+            continue
         log.debug("Recorded: %d", len(prices))
